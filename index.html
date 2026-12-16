@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>開孔 SE 模擬</title>
+<meta name="claude:search" content="互動式開孔屏蔽效能計算器，分成單孔矩形、單孔圓形、多孔矩形、多孔圓形四個分頁：調整屏蔽金屬板上矩形孔的長邊、短邊，或圓孔的直徑，以及板厚與頻率，即時看 SE（shielding effectiveness）變化。操作頻率可直接輸入，孔尺寸可用 mm 輸入，或設成操作波長的倍數（如 λ/10、λ/20）。上方是金屬板與孔的示意圖，表面電流繞過開孔、洩漏亮度隨 SE 改變；下方有 SE 對頻率曲線、長寬比改善量與圓孔方孔長槽的形狀比較；多孔分頁可設孔數、中心距與同相或隨機疊加。使用 White 矩形槽與圓孔公式、Ott 公式與橢圓孔極化率模型，也可當作 aperture 或 slot leakage 計算器。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#04140d);--ink:light-dark(#0b0b0b,#eef7f1);--mute:light-dark(#4a4a4a,#a9c2b4);--em:#00a86b;--pk:light-dark(#ffd6e0,#3a1822);--hot:#ff4f7f;--line:light-dark(#d9d9d9,#1f3a2c);--panel:light-dark(#f4f4f2,#0a2017);--metal:light-dark(#c9ced3,#5d666e);--metal2:light-dark(#aab1b8,#434b52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(30px,4.6vw,50px);line-height:1.05;font-weight:800;margin:0 0 10px}
+h2{font-size:clamp(22px,2.6vw,30px);line-height:1.15;font-weight:800;margin:0 0 8px}
+p{margin:0 0 12px;max-width:68ch}
+header.band{background:var(--em);color:#04140d;padding-bottom:20px}
+.lead{font-size:17px;color:#06311f}
+.hero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:900px){.hero{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;border-radius:6px;overflow:hidden;background:var(--panel)}
+#pic{display:block;width:100%;height:auto}
+.side{display:grid;gap:14px}
+.big{background:var(--pk);border-radius:6px;padding:16px 18px}
+.big .v{font-size:clamp(40px,6vw,60px);font-weight:800;line-height:1}
+.big .s{font-size:15px;margin-top:6px}
+.big dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;margin:12px 0 0;font-size:14px}
+.big dt{color:var(--mute)}.big dd{margin:0;font-variant-numeric:tabular-nums}
+.ctl{display:grid;gap:10px}
+label{font-size:14px;font-weight:600;display:flex;justify-content:space-between;gap:8px}
+label output{font-weight:400;color:var(--mute);font-variant-numeric:tabular-nums;font-family:inherit}
+input[type=range]{width:100%;height:32px;accent-color:var(--em)}
+input[type=number]{font:inherit;font-size:16px;width:8em;min-height:44px;padding:6px 10px;border:1.5px solid var(--ink);border-radius:6px;background:var(--bg);color:var(--ink)}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+[hidden]{display:none!important}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:inherit;font-size:15px;min-height:40px;padding:6px 12px;border-radius:6px;border:1.5px solid var(--ink);background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.note{font-size:14px;color:var(--mute)}
+.status{font-size:14px;padding:8px 10px;border-radius:6px;background:var(--panel)}
+.status.bad{background:#0b0b0b;color:#fff}
+.chartbox{position:relative}
+svg.ch{display:block;width:100%;height:320px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:6px 8px;border-radius:4px;display:none;white-space:nowrap}
+.bars{display:grid;gap:10px;margin-top:8px}
+.bar{display:grid;grid-template-columns:6.5em minmax(0,1fr);gap:12px;align-items:center}
+.bar .k{font-weight:800;font-size:18px}
+.bar .k small{display:block;font-weight:400;font-size:13px;color:var(--mute)}
+.bar .t{position:relative;height:38px;background:var(--panel);border-radius:4px}
+.bar .t b{position:absolute;left:0;top:0;bottom:0;background:var(--em);border-radius:4px}
+.bar .t span{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:14px;font-weight:600}
+.bar.cur .t b{background:var(--hot)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+.cols>div{border-top:2px solid var(--ink);padding-top:10px}
+.f{font-family:"Cambria Math","Times New Roman",serif;font-size:17px;background:var(--panel);padding:10px 12px;border-radius:6px;overflow-x:auto}
+footer{font-size:13px;color:var(--mute)}
+footer a{color:inherit}
+@media(prefers-reduced-motion:reduce){.flow{animation:none!important}}
+.flow{animation:mv 1.2s linear infinite}
+@keyframes mv{to{stroke-dashoffset:-16}}
+header.band{padding-bottom:0}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.tabs button{border-radius:6px 6px 0 0;border:2px solid #04140d;border-bottom:0;background:transparent;color:#04140d;font-weight:800;font-size:17px;min-height:48px;padding:8px 22px}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);border-color:var(--bg)}
+body[data-shape=circ] .r-only,body[data-shape=rect] .c-only,body[data-arr="0"] .a-only,body[data-arr="1"] .s-only{display:none!important}
+#nx,#ny{width:5em}
+</style>
+</head>
+<body>
+<header class="band">
+<div class="wrap">
+<h1>開孔的洩漏，由孔最長的那個尺寸決定</h1>
+<p class="lead a-only">設定單一孔的尺寸，再設定孔數與中心距，看一整片散熱孔能擋多少。靠得近的孔洩漏會同相相加，分散的孔則是功率相加。</p>
+<p class="lead r-only s-only">拖動長邊、短邊、板厚與頻率，看金屬板上的矩形孔能擋多少。示意圖中的線是屏蔽板上的表面電流，孔越長，電流被迫繞得越遠，洩漏越亮。</p>
+<p class="lead c-only s-only">拖動直徑、板厚與頻率，看金屬板上的圓孔能擋多少。示意圖中的線是屏蔽板上的表面電流，孔越大，電流被迫繞得越遠，洩漏越亮。</p>
+<div class="tabs" role="tablist" id="tabs"><button role="tab" data-s="rect" id="tab-rect">單孔矩形</button><button role="tab" data-s="circ" id="tab-circ">單孔圓形</button><button role="tab" data-s="rect-array" id="tab-rect-array">多孔矩形</button><button role="tab" data-s="circle-array" id="tab-circle-array">多孔圓形</button></div>
+</div>
+</header>
+
+<section class="band">
+<div class="wrap hero">
+<div>
+<div class="stage"><svg id="pic" viewBox="0 0 640 400" role="img" aria-label="金屬板上的矩形開孔與表面電流示意"></svg></div>
+<p class="note" style="margin-top:8px" id="picNote"></p>
+</div>
+<div class="side">
+<div class="big">
+<div class="note">屏蔽效能 SE（White <span class="r-only">矩形槽</span><span class="c-only">圓孔</span>公式<span class="a-only">＋多孔疊加</span>）</div>
+<div class="v" id="se">-</div>
+<div class="s" id="sub">-</div>
+<dl>
+<dt class="a-only">單一孔 SE</dt><dd id="one" class="a-only"></dd>
+<dt class="a-only">多孔扣減</dt><dd id="red" class="a-only"></dd>
+<dt class="a-only">開孔率</dt><dd id="opn" class="a-only"></dd>
+<dt>Ott 公式<span class="a-only">（單孔）</span></dt><dd id="ott"></dd>
+<dt class="r-only">長寬比貢獻</dt><dd id="arg" class="r-only"></dd>
+<dt>板厚貢獻</dt><dd id="thk"></dd>
+<dt>λ/2 = 孔尺寸的頻率</dt><dd id="res"></dd>
+</dl>
+</div>
+<div class="ctl">
+<label for="fn">操作頻率 f <output id="oF"></output></label>
+<div class="row"><input type="number" id="fn" min="0.1" max="40" step="0.01" value="5"><span>GHz</span></div>
+<input type="range" id="f" min="0.5" max="20" step="0.1" value="5" aria-label="操作頻率滑桿">
+<div class="seg" id="fp"></div>
+<label><span><span class="r-only">長邊 L</span><span class="c-only">直徑 d</span> 的設定方式</span></label>
+<div class="seg" id="lm"><button data-m="mm">直接輸入 mm</button><button data-m="lam">操作波長的倍數</button></div>
+<div id="lmm" class="ctl">
+<label for="Ln"><span><span class="r-only">長邊 L</span><span class="c-only">直徑 d</span></span> <output id="oL"></output></label>
+<div class="row"><input type="number" id="Ln" min="0.1" max="300" step="0.01" value="10"><span>mm</span></div>
+<input type="range" id="L" min="0.5" max="60" step="0.1" value="10" aria-label="長邊滑桿">
+</div>
+<div id="llam" class="ctl" hidden>
+<label for="kn"><span><span class="r-only">長邊 L</span><span class="c-only">直徑 d</span> = k × λ</span> <output id="oK"></output></label>
+<div class="row"><span>k =</span><input type="number" id="kn" min="0.001" max="1" step="0.001" value="0.1"><span>倍波長</span></div>
+<div class="seg" id="kp"></div>
+</div>
+<label for="h" class="r-only">短邊 h <output id="oH"></output></label>
+<input type="range" id="h" min="0" max="1000" value="0" class="r-only">
+<div class="seg r-only" id="ar"></div>
+<label for="t">板厚 t <output id="oT"></output></label>
+<input type="range" id="t" min="0" max="5" step="0.05" value="0.2">
+<label class="r-only">表面電流方向</label>
+<div class="seg r-only" id="dir"><button data-d="x">橫越長邊（最糟）</button><button data-d="a">順著長邊</button></div>
+<div class="a-only ctl">
+<label for="nx">孔數（橫向 × 直向） <output id="oN"></output></label>
+<div class="row"><input type="number" id="nx" min="1" max="40" step="1" value="1"><span>×</span><input type="number" id="ny" min="1" max="40" step="1" value="4" aria-label="直向孔數"></div>
+<label for="px"><span>中心距 橫向 p<sub>x</sub></span> <output id="oPx"></output></label>
+<div class="row"><input type="number" id="px" min="0.1" max="300" step="0.1" value="12"><span>mm</span></div>
+<label for="py"><span>中心距 直向 p<sub>y</sub></span> <output id="oPy"></output></label>
+<div class="row"><input type="number" id="py" min="0.1" max="300" step="0.1" value="3"><span>mm</span></div>
+<label>多孔疊加方式</label>
+<div class="seg" id="cm"><button data-c="auto">自動（依 λ/2 分組）</button><button data-c="coh">全部同相</button><button data-c="inc">全部相位隨機</button></div>
+</div>
+<div class="status" id="st"></div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band" style="background:var(--panel)">
+<div class="wrap">
+<h2>頻率越高，同一個孔擋得越少</h2>
+<p class="note">目前孔尺寸下的 SE 對頻率。粉紅點是目前頻率；虛線是孔尺寸等於 λ/2 的頻率，超過之後孔幾乎不擋。</p>
+<div class="chartbox"><svg class="ch" id="ch" role="img" aria-label="SE 對頻率曲線"></svg><div class="tip" id="tip"></div></div>
+</div>
+</section>
+
+<section class="band a-only">
+<div class="wrap">
+<h2>孔越多，擋得越少</h2>
+<p class="note">以目前的單孔尺寸、中心距與疊加方式，改變孔數（k × k）。長條越長代表擋得越多（以 60 dB 為滿格）。</p>
+<div class="bars" id="nbars"></div>
+<h2 style="margin-top:32px">同樣的開孔總面積：一個大孔，還是很多小孔</h2>
+<p class="note">把目前所有孔的面積加總，換成一個等比例放大的單孔來比較。經驗公式（Ott／White）認為差不多；Bethe 小孔理論則認為切成小孔可多擋 10 log n dB（推論）。</p>
+<div class="bars" id="ebars"></div>
+</div>
+</section>
+
+<section class="band c-only s-only">
+<div class="wrap">
+<h2>同一個尺寸 d，換形狀差多少</h2>
+<p class="note">以目前的 d、頻率與板厚，比較圓孔、方孔與長槽。長條越長代表擋得越多（以 60 dB 為滿格）。</p>
+<div class="bars" id="cbars"></div>
+</div>
+</section>
+
+<section class="band r-only s-only">
+<div class="wrap">
+<h2>長邊固定，把孔做窄能多擋多少</h2>
+<p class="note">同一個長邊、不同長寬比，相對於方孔的 SE 改善。綠色是 White 公式，粉紅是橢圓孔極化率精確解；兩種方法差距在 1 dB 內。</p>
+<div class="bars" id="bars"></div>
+</div>
+</section>
+
+<section class="band" style="background:var(--pk)">
+<div class="wrap">
+<h2>怎麼算出來的</h2>
+<div class="cols">
+<div class="a-only">
+<p><b>多孔疊加</b>（推論，依疊加原理）</p>
+<div class="f">SE<sub>n</sub> ≈ SE<sub>1</sub> − 20 log n<sub>c</sub> − 10 log(n / n<sub>c</sub>)</div>
+<p class="note" style="margin-top:8px">n 為總孔數；n<sub>c</sub> 為落在同一個 λ/2 範圍內的孔數。靠近的孔被同相照射，洩漏場相加（−20 log）；超過 λ/2 的各組相位不一，功率相加（−10 log）。全部同相、全部隨機兩個選項分別對應 Robinson／Armstrong 與 Tong 書的寫法。</p>
+</div>
+<div class="c-only">
+<p><b>White 圓孔公式</b>（主數字）</p>
+<div class="f">SE ≈ 102 − 20 log(d·f<sub>MHz</sub>) + 30 t/d</div>
+<p class="note" style="margin-top:8px">d、t 用 mm，頻率用 MHz。適用於 d &lt; λ/2。圓孔沒有方向性，任何方向的表面電流結果相同。</p>
+</div>
+<div class="r-only">
+<p><b>White 矩形槽公式</b>（主數字）</p>
+<div class="f">SE ≈ 100 − 20 log(L·f<sub>MHz</sub>) + 20 log[1 + ln(L/h)] + 30 t/L</div>
+<p class="note" style="margin-top:8px">L、h、t 用 mm，頻率用 MHz。適用於 L &lt; λ/2；假設表面電流橫越長邊（最糟方向）。</p>
+</div>
+<div>
+<p><b>Ott 公式</b>（對照）</p>
+<div class="f">SE ≈ 20 log(λ / 2L)</div>
+<p class="note" style="margin-top:8px">L 為孔的最大尺寸（矩形取長邊、圓孔取直徑），不考慮形狀細節與板厚，是常用的保守估計。</p>
+</div>
+<div class="r-only">
+<p><b>橢圓孔極化率</b>（長寬比與方向）</p>
+<div class="f">α<sub>m∥</sub> = πa³e² / 3[K(e) − E(e)]</div>
+<p class="note" style="margin-top:8px">a 為長半軸、e 為離心率，K、E 為完全橢圓積分。洩漏場正比於 α<sub>m</sub>；用來估算長寬比改善量與「電流順著長邊」時的額外好處。</p>
+</div>
+<div>
+<p><b>這張圖沒算的東西</b></p>
+<p class="note">平面波垂直入射、無限大薄金屬板、單一孔。不含屏蔽罩內的空腔共振、多孔疊加與近場源。數字適合比較設計方向，產品仍要以全波模擬或量測為準。</p>
+</div>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">來源：White 公式與 Ott 公式引自 X. C. Tong, Advanced Materials and Design for EMI Shielding, CRC Press, 2009, pp. 20–24；小孔極化率見 H. A. Bethe, Phys. Rev. 66, 163 (1944) 與 S. S. Kurennoy, <a href="https://arxiv.org/abs/physics/0001065">arXiv physics/0001065</a>；開孔機殼模型見 M. P. Robinson et al., IEEE Trans. EMC 40(3), 1998。</div>
+</footer>
+
+<script>
+{
+const C0=299.792458;
+const S={L:10,h:1,t:0.2,f:5,dir:'x',mode:'mm',k:10/(299.792458/5),shape:'rect',arr:false,nx:1,ny:4,px:12,py:3,cm:'auto'};
+const $=id=>document.getElementById(id);
+const fmt=(v,d=1)=>v.toFixed(d).replace('-','−');
+
+function agm(a,b){for(let i=0;i<40;i++){const a2=(a+b)/2;b=Math.sqrt(a*b);a=a2}return a}
+function KE(k){
+  const kp=Math.sqrt(1-k*k);let a=1,b=kp,sum=0.5*k*k,p=1;
+  for(let i=0;i<40;i++){const c=(a-b)/2;const a2=(a+b)/2;b=Math.sqrt(a*b);a=a2;sum+=p*c*c;p*=2;if(c<1e-16)break}
+  const K=Math.PI/(2*a);return [K,K*(1-sum)];
+}
+function amPar(a,b){if(a-b<1e-9)return 4*a**3/3;const e=Math.sqrt(1-(b/a)**2),[K,E]=KE(e);return Math.PI*a**3*e*e/(3*(K-E))}
+function amPerp(a,b){if(a-b<1e-9)return 4*a**3/3;const e=Math.sqrt(1-(b/a)**2),[K,E]=KE(e);return Math.PI*a**3*e*e/(3*((a/b)**2*E-K))}
+
+function white(L,h,f,t){return 100-20*Math.log10(L*f*1000)+20*Math.log10(1+Math.log(L/h))+30*t/L}
+function whiteC(d,f,t){return 102-20*Math.log10(d*f*1000)+30*t/d}
+const sizeY=o=>o.shape==='circ'?o.L:o.h;
+function calc(o){
+  o=o||S;
+  const r=calc1(o);
+  if(!o.arr)return r;
+  const sx=o.L,sy=sizeY(o),n=o.nx*o.ny,half=r.lam/2;
+  const ncx=Math.min(o.nx,Math.floor(half/o.px)+1),ncy=Math.min(o.ny,Math.floor(half/o.py)+1),nc=ncx*ncy;
+  const red=o.cm==='coh'?20*Math.log10(n):o.cm==='inc'?10*Math.log10(n):20*Math.log10(nc)+10*Math.log10(n/nc);
+  const wx=o.nx>1?o.px-sx:Infinity,wy=o.ny>1?o.py-sy:Infinity,web=Math.min(wx,wy);
+  const a1=o.shape==='circ'?Math.PI*o.L*o.L/4:o.L*o.h,open=n*a1/((o.nx>1?o.nx*o.px:sx)*(o.ny>1?o.ny*o.py:sy));
+  const raw=r.se-red;
+  return {...r,one:r.se,red,n,nc,web,overlap:web<=0,open:Math.min(1,open),se:(r.res||web<=0)?0:Math.max(0,raw),neg:!r.res&&raw<0};
+}
+function calc1(o){
+  if(o.shape==='circ'){
+    const lam=C0/o.f,fres=C0/(2*o.L),w=whiteC(o.L,o.f,o.t),ott=20*Math.log10(lam/(2*o.L)),res=o.L>=lam/2;
+    return {lam,fres,w,ott,arG:0,tG:30*o.t/o.L,dirG:0,res,se:res?0:Math.max(0,w),neg:!res&&w<0};
+  }
+  const lam=C0/o.f, fres=C0/(2*o.L), w=white(o.L,o.h,o.f,o.t);
+  const ott=20*Math.log10(lam/(2*o.L));
+  const arG=20*Math.log10(1+Math.log(o.L/o.h)), tG=30*o.t/o.L;
+  const a=o.L/2,b=o.h/2, dirG=o.dir==='a'?20*Math.log10(amPar(a,b)/amPerp(a,b)):0;
+  const res=o.L>=lam/2;
+  const se=res?0:Math.max(0,w+dirG);
+  return {lam,fres,w,ott,arG,tG,dirG,res,se,neg:!res&&w+dirG<0};
+}
+
+const hToV=()=>Math.round(Math.log(S.h/0.1)/Math.log(S.L/0.1)*1000);
+function vToH(v){return Math.min(S.L,0.1*Math.pow(S.L/0.1,v/1000))}
+const ars=[1,2,4,10,20];
+$('ar').innerHTML=ars.map(r=>`<button data-r="${r}">${r===1?'方孔':'長寬比 '+r}</button>`).join('');
+
+function picArr(r){
+  const svg=$('pic'),W=640,H=400,sx=S.L,sy=sizeY(S);
+  const ex=(S.nx-1)*S.px+sx,ey=(S.ny-1)*S.py+sy;
+  const sc=Math.min(W/Math.max(ex*1.4,ex+8),H/Math.max(ey*1.4,ey+8)),cx=W/2,cy=H/2;
+  const lk=Math.max(0.04,Math.min(1,1-r.se/50));
+  let g=`<defs><radialGradient id="gl"><stop offset="0" stop-color="#ff4f7f" stop-opacity="${lk.toFixed(2)}"/><stop offset="1" stop-color="#ff4f7f" stop-opacity="0"/></radialGradient>
+  <linearGradient id="mt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--metal)"/><stop offset="1" stop-color="var(--metal2)"/></linearGradient></defs>`;
+  g+=`<rect width="${W}" height="${H}" fill="url(#mt)"/>`;
+  g+=`<ellipse cx="${cx}" cy="${cy}" rx="${ex*sc/2+50+lk*70}" ry="${ey*sc/2+40+lk*60}" fill="url(#gl)"/>`;
+  const vert=S.shape==='circ'||S.dir==='x';
+  for(let i=12;i<(vert?W:H);i+=24)g+=vert?`<path d="M${i},0 L${i},${H}" fill="none" stroke="#0b0b0b" stroke-opacity=".3" stroke-width="1.4" stroke-dasharray="10 6" class="flow"/>`:`<path d="M0,${i} L${W},${i}" fill="none" stroke="#0b0b0b" stroke-opacity=".3" stroke-width="1.4" stroke-dasharray="10 6" class="flow"/>`;
+  const x0=cx-ex*sc/2,y0=cy-ey*sc/2,many=S.nx*S.ny>900;
+  if(many)g+=`<rect x="${x0}" y="${y0}" width="${ex*sc}" height="${ey*sc}" fill="#04140d" fill-opacity=".5" stroke="#ff4f7f"/>`;
+  else for(let i=0;i<S.nx;i++)for(let j=0;j<S.ny;j++){
+    const hx=x0+(i*S.px+sx/2)*sc,hy=y0+(j*S.py+sy/2)*sc;
+    g+=S.shape==='circ'?`<circle cx="${hx}" cy="${hy}" r="${Math.max(1,sx*sc/2)}" fill="#04140d" stroke="#ff4f7f" stroke-width="1.2"/>`:`<rect x="${hx-sx*sc/2}" y="${hy-Math.max(1,sy*sc)/2}" width="${sx*sc}" height="${Math.max(1,sy*sc)}" fill="#04140d" stroke="#ff4f7f" stroke-width="1.2"/>`;
+  }
+  const lam2=r.lam/2*sc;
+  g+=`<g font-size="13" fill="#0b0b0b"><rect x="10" y="${H-34}" width="290" height="24" rx="4" fill="#fff" fill-opacity=".85"/><text x="18" y="${H-17}">${lam2<W-40?'λ/2 =':'λ/2 超出畫面：'} ${(r.lam/2).toFixed(1)} mm　陣列 ${ex.toFixed(1)} × ${ey.toFixed(1)} mm</text>${lam2<W-40?`<line x1="${(W-lam2)/2}" x2="${(W+lam2)/2}" y1="${H-48}" y2="${H-48}" stroke="#ff4f7f" stroke-width="3"/>`:''}</g>`;
+  svg.innerHTML=g;
+  $('picNote').textContent=`${S.nx} × ${S.ny} = ${S.nx*S.ny} 個孔；粉紅橫線是 λ/2 的長度，落在同一段 λ/2 內的孔會被同相照射，洩漏場直接相加。`;
+}
+function pic(r){
+  if(S.arr)return picArr(r);
+  const svg=$('pic'),W=640,H=400,plate=Math.max(60,Math.ceil(S.L*1.6/10)*10),sc=W/plate,cx=W/2,cy=H/2;
+  const Lp=S.L*sc,hp=Math.max(1.5,S.h*sc),gap=6;
+  const lk=Math.max(0.04,Math.min(1,1-r.se/50));
+  let g=`<defs><radialGradient id="gl"><stop offset="0" stop-color="#ff4f7f" stop-opacity="${lk.toFixed(2)}"/><stop offset="1" stop-color="#ff4f7f" stop-opacity="0"/></radialGradient>
+  <linearGradient id="mt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--metal)"/><stop offset="1" stop-color="var(--metal2)"/></linearGradient></defs>`;
+  g+=`<rect width="${W}" height="${H}" fill="url(#mt)"/>`;
+  g+=`<ellipse cx="${cx}" cy="${cy}" rx="${Lp/2+60+lk*80}" ry="${hp/2+50+lk*70}" fill="url(#gl)"/>`;
+  const lines=[];
+  if(S.shape==='circ'){
+    const R=Lp/2,Rp=R+gap;
+    g=g.replace(`rx="${Lp/2+60+lk*80}" ry="${hp/2+50+lk*70}"`,`rx="${R+60+lk*80}" ry="${R+60+lk*80}"`);
+    for(let x=12;x<W;x+=24){
+      const dx=x-cx;
+      if(Math.abs(dx)<Rp){const yy=Math.sqrt(Rp*Rp-dx*dx),sw=dx<0?0:1;lines.push(`M${x},0 L${x},${cy-yy} A${Rp},${Rp} 0 0 ${sw} ${x},${cy+yy} L${x},${H}`)}
+      else lines.push(`M${x},0 L${x},${H}`);
+    }
+    g+=lines.map(d=>`<path d="${d}" fill="none" stroke="#0b0b0b" stroke-opacity=".55" stroke-width="1.6" stroke-dasharray="10 6" class="flow"/>`).join('');
+    g+=`<circle cx="${cx}" cy="${cy}" r="${Math.max(1.5,R)}" fill="#04140d" stroke="#ff4f7f" stroke-width="2"/>`;
+    g+=`<g font-size="14" font-weight="600" fill="#0b0b0b"><rect x="${cx-70}" y="${cy+R+14}" width="140" height="24" rx="4" fill="#fff" fill-opacity=".85"/><text x="${cx}" y="${cy+R+31}" text-anchor="middle">直徑 ${S.L.toFixed(2)} mm</text></g>`;
+    const l2=r.lam/2*sc;
+    g+=`<g font-size="13" fill="#0b0b0b"><rect x="10" y="${H-34}" width="250" height="24" rx="4" fill="#fff" fill-opacity=".85"/><text x="18" y="${H-17}">${l2<W-40?'λ/2 =':'λ/2 超出畫面：'} ${(r.lam/2).toFixed(1)} mm　板寬 ${plate} mm</text>${l2<W-40?`<line x1="${(W-l2)/2}" x2="${(W+l2)/2}" y1="${H-48}" y2="${H-48}" stroke="#ff4f7f" stroke-width="3"/>`:''}</g>`;
+    svg.innerHTML=g;
+    $('picNote').textContent='圓孔沒有方向性：不論表面電流從哪個方向來，都要繞過整個直徑，所以洩漏只由直徑決定。';
+    return;
+  }
+  if(S.dir==='x'){
+    for(let x=12;x<W;x+=24){
+      const half=Lp/2+gap;
+      if(Math.abs(x-cx)<half){
+        const side=x<cx?-1:1, ex=cx+side*half, top=cy-hp/2-gap, bot=cy+hp/2+gap;
+        lines.push(`M${x},0 L${x},${top-8} Q${x},${top} ${x+side*8},${top} L${ex-side*8},${top} Q${ex},${top} ${ex},${top+8} L${ex},${bot-8} Q${ex},${bot} ${ex-side*8},${bot} L${x+side*8},${bot} Q${x},${bot} ${x},${bot+8} L${x},${H}`);
+      } else lines.push(`M${x},0 L${x},${H}`);
+    }
+  } else {
+    for(let y=12;y<H;y+=24){
+      const half=hp/2+gap;
+      if(Math.abs(y-cy)<half){
+        const side=y<cy?-1:1, ey=cy+side*half, l=cx-Lp/2-gap, rr=cx+Lp/2+gap;
+        lines.push(`M0,${y} L${l-8},${y} Q${l},${y} ${l},${y+side*8} L${l},${ey-side*8} Q${l},${ey} ${l+8},${ey} L${rr-8},${ey} Q${rr},${ey} ${rr},${ey-side*8} L${rr},${y+side*8} Q${rr},${y} ${rr+8},${y} L${W},${y}`);
+      } else lines.push(`M0,${y} L${W},${y}`);
+    }
+  }
+  g+=lines.map(d=>`<path d="${d}" fill="none" stroke="#0b0b0b" stroke-opacity=".55" stroke-width="1.6" stroke-dasharray="10 6" class="flow"/>`).join('');
+  g+=`<rect x="${cx-Lp/2}" y="${cy-hp/2}" width="${Lp}" height="${hp}" rx="1" fill="#04140d" stroke="#ff4f7f" stroke-width="2"/>`;
+  g+=`<g font-size="14" font-weight="600" fill="#0b0b0b"><rect x="${cx-70}" y="${cy+hp/2+14}" width="140" height="24" rx="4" fill="#fff" fill-opacity=".85"/><text x="${cx}" y="${cy+hp/2+31}" text-anchor="middle">${S.L.toFixed(1)} × ${S.h.toFixed(2)} mm</text></g>`;
+  const l2=r.lam/2*sc;
+  g+=`<g font-size="13" fill="#0b0b0b"><rect x="10" y="${H-34}" width="250" height="24" rx="4" fill="#fff" fill-opacity=".85"/><text x="18" y="${H-17}">${l2<W-40?'λ/2 =':'λ/2 超出畫面：'} ${(r.lam/2).toFixed(1)} mm　板寬 ${plate} mm</text>${l2<W-40?`<line x1="${(W-l2)/2}" x2="${(W+l2)/2}" y1="${H-48}" y2="${H-48}" stroke="#ff4f7f" stroke-width="3"/>`:''}</g>`;
+  svg.innerHTML=g;
+  $('picNote').textContent=S.dir==='x'?'表面電流橫越長邊：電流必須繞過整條長邊，等於在孔兩端激發出電壓，像一支槽孔天線。':'表面電流順著長邊：電流只需繞過窄邊，對流動的擾動很小，洩漏大幅降低。';
+}
+
+const svg=$('ch'),tip=$('tip');
+function chart(){
+  const W=svg.clientWidth,H=svg.clientHeight,m={l:46,r:64,t:14,b:36},iw=W-m.l-m.r,ih=H-m.t-m.b,YM=80;
+  const F1=Math.max(10,Math.ceil(S.f*1.5)),F0=F1/50,stp=[0.5,1,2,5,10,20].find(s=>F1/s<=10)||10;
+  const X=f=>m.l+(f-F0)/(F1-F0)*iw,Y=v=>m.t+(1-Math.max(0,Math.min(YM,v))/YM)*ih;
+  let pw='',po='';
+  for(let i=0;i<=240;i++){const f=F0+(F1-F0)*i/240,r=calc({...S,f});pw+=(i?'L':'M')+X(f).toFixed(1)+','+Y(r.se).toFixed(1);po+=(i?'L':'M')+X(f).toFixed(1)+','+Y(r.res?0:Math.max(0,r.ott)).toFixed(1)}
+  let g='';
+  for(let v=0;v<=YM;v+=20)g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`;
+  for(let f=stp;f<=F1+1e-9;f+=stp)g+=`<text x="${X(f)}" y="${H-m.b+18}" text-anchor="middle" font-size="12" fill="var(--mute)">${+f.toFixed(1)}</text>`;
+  g+=`<text x="${W-m.r}" y="${H-4}" text-anchor="end" font-size="12" fill="var(--mute)">頻率 (GHz)</text><text x="12" y="${m.t+ih/2}" font-size="12" fill="var(--mute)" transform="rotate(-90 12 ${m.t+ih/2})" text-anchor="middle">SE (dB)</text>`;
+  const r0=calc(S);
+  if(r0.fres<=F1&&r0.fres>=F0)g+=`<line x1="${X(r0.fres)}" x2="${X(r0.fres)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--hot)" stroke-dasharray="4 4"/><text x="${X(r0.fres)+4}" y="${m.t+12}" font-size="12" fill="var(--mute)">共振 ${r0.fres.toFixed(1)} GHz</text>`;
+  g+=`<path d="${po}" fill="none" stroke="var(--mute)" stroke-width="2" stroke-dasharray="6 4"/><path d="${pw}" fill="none" stroke="var(--ink)" stroke-width="2"/>`;
+  const rE=calc({...S,f:F1});
+  let yw=Y(rE.se)+4,yo=Y(rE.res?0:Math.max(0,rE.ott))+4;
+  if(Math.abs(yw-yo)<15){if(yo>=yw)yw=yo-15;else yo=yw-15}
+  g+=`<text x="${W-m.r+6}" y="${yw}" font-size="12" fill="var(--ink)">White</text><text x="${W-m.r+6}" y="${yo}" font-size="12" fill="var(--mute)">Ott</text>`;
+  g+=`<circle cx="${X(S.f)}" cy="${Y(r0.se)}" r="7" fill="var(--hot)" stroke="var(--bg)" stroke-width="2"/><line id="xh" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" opacity="0"/>`;
+  svg.innerHTML=g;
+  svg.onpointermove=e=>{const b=svg.getBoundingClientRect(),px=e.clientX-b.left;if(px<m.l||px>W-m.r){tip.style.display='none';return}
+    const f=F0+(px-m.l)/iw*(F1-F0),r=calc({...S,f}),xh=svg.querySelector('#xh');xh.setAttribute('x1',px);xh.setAttribute('x2',px);xh.setAttribute('opacity','.4');
+    tip.textContent=`${f.toFixed(2)} GHz　White ${r.res?'≈0（共振）':fmt(r.se)+' dB'}　Ott ${r.res?'≈0':fmt(Math.max(0,r.ott))+' dB'}`;
+    tip.style.display='block';tip.style.left=Math.min(px+12,W-tip.offsetWidth-4)+'px';tip.style.top='8px'};
+  svg.onpointerleave=()=>{tip.style.display='none'};
+}
+const ro=new ResizeObserver(chart);ro.observe(svg);
+
+function bars(){
+  const cur=S.L/S.h;
+  $('bars').innerHTML=ars.map(r=>{
+    const wg=20*Math.log10(1+Math.log(r)),a=0.5,b=0.5/r,eg=-20*Math.log10(amPar(a,b)/amPar(0.5,0.5));
+    const isCur=Math.abs(cur-r)/r<0.03;
+    return `<div class="bar${isCur?' cur':''}"><div class="k">${r===1?'方孔':r+' : 1'}<small>h = ${(S.L/r).toFixed(2)} mm</small></div><div><div class="t" style="height:26px;margin-bottom:4px"><b style="width:${wg/14*100}%"></b><span>White +${wg.toFixed(1)} dB</span></div><div class="t" style="height:26px"><b style="width:${eg/14*100}%;background:var(--hot)"></b><span>橢圓精確解 +${eg.toFixed(1)} dB</span></div></div></div>`;
+  }).join('');
+}
+function cbars(){
+  const d=S.L,f=S.f,t=S.t,lam=C0/f,cl=v=>d>=lam/2?0:Math.max(0,v);
+  const items=[
+    ['圓孔',`直徑 ${d.toFixed(2)} mm`,cl(whiteC(d,f,t)),true],
+    ['同面積方孔',`邊長 ${(0.886*d).toFixed(2)} mm`,(0.886*d>=lam/2)?0:Math.max(0,white(0.886*d,0.886*d,f,t))],
+    ['方孔',`邊長 ${d.toFixed(2)} mm`,cl(white(d,d,f,t))],
+    ['長槽 10:1',`${d.toFixed(2)} × ${(d/10).toFixed(2)} mm，電流橫越`,cl(white(d,d/10,f,t))]
+  ];
+  $('cbars').innerHTML=items.map(([k,s,v,cur])=>`<div class="bar${cur?' cur':''}"><div class="k">${k}<small>${s}</small></div><div class="t"><b style="width:${Math.min(100,v/60*100)}%"></b><span>SE ${fmt(v)} dB</span></div></div>`).join('');
+}
+
+function abars(){
+  const B=(k,s,v,cur,txt)=>`<div class="bar${cur?' cur':''}"><div class="k">${k}<small>${s}</small></div><div class="t"><b style="width:${Math.min(100,v/60*100)}%"></b><span>${txt||'SE '+fmt(v)+' dB'}</span></div></div>`;
+  $('nbars').innerHTML=[1,2,3,4,6,10].map(k=>{const r=calc({...S,nx:k,ny:k});return B(`${k} × ${k}`,`${k*k} 個孔`,r.se,S.nx===k&&S.ny===k,r.overlap?'孔重疊':null)}).join('');
+  const r=calc(),n=S.nx*S.ny,sq=Math.sqrt(n);
+  const big=calc1({...S,L:S.L*sq,h:S.h*sq});
+  const bigTxt=S.shape==='circ'?`直徑 ${(S.L*sq).toFixed(2)} mm`:`${(S.L*sq).toFixed(2)} × ${(S.h*sq).toFixed(2)} mm`;
+  const beth=big.res?0:big.se+10*Math.log10(n);
+  $('ebars').innerHTML=B('一個大孔',bigTxt+'（White）',big.se,false,big.res?'大孔已達 λ/2，≈ 0 dB':null)
+    +B(`${n} 個小孔`,'目前設定（White＋疊加）',r.se,true)
+    +B(`${n} 個小孔`,'Bethe 推估：大孔 + 10 log n',beth,false,big.res?'大孔已共振，無法比較':`SE ${fmt(beth)} dB（推論）`);
+}
+
+const hashOf=()=>(S.shape==='circ'?'circle':'rect')+(S.arr?'-array':'');
+function update(){
+  const r=calc(),nm=S.shape==='circ'?'直徑':'長邊';
+  document.body.dataset.shape=S.shape;document.body.dataset.arr=S.arr?'1':'0';
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.s===hashOf()||(b.dataset.s==='circ'&&hashOf()==='circle')));
+  ['nx','ny','px','py'].forEach(id=>{if(document.activeElement!==$(id))$(id).value=S[id]});
+  document.querySelectorAll('#cm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===S.cm));
+  if(S.arr){
+    $('oN').textContent=`共 ${r.n} 個`;$('oPx').textContent=S.nx>1?`孔間金屬 ${(S.px-S.L).toFixed(2)} mm`:'只有一欄';$('oPy').textContent=S.ny>1?`孔間金屬 ${(S.py-sizeY(S)).toFixed(2)} mm`:'只有一列';
+    $('one').textContent=r.res?'≈ 0 dB':fmt(r.one)+' dB';
+    $('red').textContent=`−${r.red.toFixed(1)} dB（`+(S.cm==='auto'?`每組同相 ${r.nc} 孔，約 ${(r.n/r.nc).toFixed(1)} 組`:S.cm==='coh'?`${r.n} 孔全部同相`:`${r.n} 孔全部相位隨機`)+'）';
+    $('opn').textContent=(r.open*100).toFixed(1)+'%';
+  }
+  $('pic').setAttribute('aria-label',S.shape==='circ'?'金屬板上的圓形開孔與表面電流示意':'金屬板上的矩形開孔與表面電流示意');
+  const setv=(id,v)=>{if(document.activeElement!==$(id))$(id).value=v};
+  setv('fn',+S.f.toFixed(3));setv('f',S.f);setv('Ln',+S.L.toFixed(3));setv('L',S.L);setv('kn',+S.k.toFixed(4));
+  $('lmm').hidden=S.mode!=='mm';$('llam').hidden=S.mode!=='lam';
+  document.querySelectorAll('#lm button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
+  document.querySelectorAll('#fp button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.f-S.f)<1e-6));
+  document.querySelectorAll('#kp button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(1/ +b.dataset.n-S.k)<1e-6));
+  $('oK').textContent=`= λ/${(1/S.k).toFixed(1)} = ${S.L.toFixed(2)} mm`;
+  $('oL').textContent=`= ${S.k.toFixed(3)} λ（λ/${(1/S.k).toFixed(1)}）`;
+  $('oH').textContent=S.h.toFixed(2)+' mm（長寬比 '+(S.L/S.h).toFixed(1)+'）';
+  $('oT').textContent=S.t.toFixed(2)+' mm';
+  $('oF').textContent=`λ = ${r.lam.toFixed(1)} mm`;
+  document.querySelectorAll('#ar button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(S.L/S.h-+b.dataset.r)/+b.dataset.r<0.03));
+  document.querySelectorAll('#dir button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===S.dir));
+  $('se').textContent=r.res?'≈ 0 dB':fmt(r.se)+' dB';
+  $('sub').textContent=r.res?nm+'已達 λ/2，孔本身共振，幾乎不擋':`洩漏場強約為入射的 ${(100*10**(-r.se/20)).toPrecision(2)}%`;
+  $('ott').textContent=r.res?'≈ 0 dB':fmt(Math.max(0,r.ott))+' dB';
+  $('arg').textContent='+'+r.arG.toFixed(1)+' dB'+(S.dir==='a'?`，順向再 +${r.dirG.toFixed(1)} dB`:'');
+  $('thk').textContent='+'+r.tG.toFixed(1)+' dB';
+  $('res').textContent=r.fres.toFixed(1)+' GHz';
+  const st=$('st');
+  if(r.res){st.className='status bad';st.textContent=`${nm} ${S.L.toFixed(1)} mm ≥ λ/2 = ${(r.lam/2).toFixed(1)} mm，公式不適用，孔本身已進入共振，像一支槽孔天線。`}
+  else if(r.neg){st.className='status bad';st.textContent='公式算出負值，已顯示為 0 dB：孔已接近共振尺寸。'}
+  else if(S.L>r.lam/4){st.className='status';st.textContent=`${nm}超過 λ/4（${(r.lam/4).toFixed(1)} mm），已接近共振區，數字只看趨勢。`}
+  else{st.className='status';st.textContent=`${nm} ${S.L.toFixed(1)} mm 約為 λ/${(r.lam/S.L).toFixed(0)}。`}
+  if(S.arr&&!r.res){
+    if(r.overlap){st.className='status bad';st.textContent='中心距小於孔尺寸，孔已經重疊成一個大孔，請加大中心距。'}
+    else if(r.neg){st.className='status bad';st.textContent='孔太多，疊加後公式算出負值，已顯示為 0 dB；實際上 SE 會停在 0 dB 附近。'}
+    else if(r.web<0.5){st.className='status bad';st.textContent=`孔與孔之間的金屬只剩 ${r.web.toFixed(2)} mm，電流擁擠，實際洩漏可能比計算值大。`}
+  }
+  pic(r);chart();if(S.arr)abars();else if(S.shape==='circ')cbars();else bars();
+}
+
+const lamOp=()=>C0/S.f;
+function setL(v){if(!(v>0))return;const ratio=S.L/S.h;S.L=v;S.h=Math.min(S.L,Math.max(0.1,S.L/ratio));S.k=S.L/lamOp();$('h').value=hToV()}
+function setF(v){if(!(v>=0.1&&v<=40))return;S.f=v;if(S.mode==='lam')setL(S.k*lamOp());else S.k=S.L/lamOp()}
+function setK(v){if(!(v>0&&v<=1))return;S.k=v;setL(v*lamOp());S.k=v}
+const fps=[2.4,5,6,10],kps=[2,4,10,20,50];
+$('fp').innerHTML=fps.map(f=>`<button data-f="${f}">${f} GHz</button>`).join('');
+$('kp').innerHTML=kps.map(n=>`<button data-n="${n}">λ/${n}</button>`).join('');
+$('fn').addEventListener('input',e=>{setF(+e.target.value);update()});
+$('f').addEventListener('input',e=>{setF(+e.target.value);update()});
+$('fp').addEventListener('click',e=>{const f=e.target.dataset.f;if(!f)return;setF(+f);update()});
+$('lm').addEventListener('click',e=>{const m=e.target.dataset.m;if(!m)return;S.mode=m;S.k=S.L/lamOp();update()});
+$('Ln').addEventListener('input',e=>{setL(+e.target.value);update()});
+$('L').addEventListener('input',e=>{setL(+e.target.value);update()});
+$('kn').addEventListener('input',e=>{setK(+e.target.value);update()});
+$('kp').addEventListener('click',e=>{const n=e.target.dataset.n;if(!n)return;setK(1/ +n);update()});
+$('h').addEventListener('input',e=>{S.h=vToH(+e.target.value);update()});
+$('t').addEventListener('input',e=>{S.t=+e.target.value;update()});
+$('ar').addEventListener('click',e=>{const r=e.target.dataset.r;if(!r)return;S.h=Math.max(0.1,S.L/ +r);$('h').value=hToV();update()});
+$('dir').addEventListener('click',e=>{const d=e.target.dataset.d;if(!d)return;S.dir=d;update()});
+function setTab(key){
+  S.shape=key.startsWith('circ')?'circ':'rect';S.arr=key.endsWith('-array');
+  if(S.arr){const sy=sizeY(S);if(S.nx>1&&S.px<=S.L)S.px=+(S.L+2).toFixed(2);if(S.ny>1&&S.py<=sy)S.py=+(sy+2).toFixed(2)}
+}
+const fromHash=()=>{const h=location.hash.slice(1);setTab(['circle','rect-array','circle-array'].includes(h)?h:'rect')};
+$('tabs').addEventListener('click',e=>{let s=e.target.dataset.s;if(!s)return;if(s==='circ')s='circle';setTab(s);try{history.replaceState(null,'','#'+s)}catch(_){location.hash=s}update()});
+const num=(id,min,int)=>$(id).addEventListener('input',e=>{let v=+e.target.value;if(!(v>=min))return;if(int)v=Math.min(40,Math.round(v));S[id]=v;update()});
+num('nx',1,true);num('ny',1,true);num('px',0.1);num('py',0.1);
+$('cm').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;S.cm=c;update()});
+addEventListener('hashchange',()=>{fromHash();update()});
+fromHash();
+$('h').value=hToV();
+update();
+}
+</script>
+</body>
+</html>
