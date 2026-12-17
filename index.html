@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>開孔 SE 模擬</title>
-<meta name="claude:search" content="互動式開孔屏蔽效能計算器，分成單孔矩形、單孔圓形、多孔矩形、多孔圓形四個分頁：調整屏蔽金屬板上矩形孔的長邊、短邊，或圓孔的直徑，以及板厚與頻率，即時看 SE（shielding effectiveness）變化。操作頻率可直接輸入，孔尺寸可用 mm 輸入，或設成操作波長的倍數（如 λ/10、λ/20）。上方是金屬板與孔的示意圖，表面電流繞過開孔、洩漏亮度隨 SE 改變；下方有 SE 對頻率曲線、長寬比改善量與圓孔方孔長槽的形狀比較；多孔分頁可設孔數、中心距與同相或隨機疊加。使用 White 矩形槽與圓孔公式、Ott 公式與橢圓孔極化率模型，也可當作 aperture 或 slot leakage 計算器。">
+<meta name="claude:search" content="互動式開孔屏蔽效能計算器，分成單孔矩形、單孔圓形、多孔矩形、多孔圓形四個分頁：調整屏蔽金屬板上矩形孔的長邊、短邊，或圓孔的直徑，以及板厚與頻率，即時看 SE（shielding effectiveness）變化。操作頻率可直接輸入，孔尺寸可用 mm 輸入，或設成操作波長的倍數（如 λ/10、λ/20）。上方是金屬板與孔的示意圖，表面電流繞過開孔、洩漏亮度隨 SE 改變；下方有 SE 對頻率曲線、長寬比改善量與圓孔方孔長槽的形狀比較；多孔分頁可設孔數、中心距與同相或隨機疊加。使用 White 矩形槽與圓孔公式、λ/2 經驗公式與橢圓孔極化率模型，也可當作 aperture 或 slot leakage 計算器。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -97,7 +97,7 @@ body[data-shape=circ] .r-only,body[data-shape=rect] .c-only,body[data-arr="0"] .
 <dt class="a-only">單一孔 SE</dt><dd id="one" class="a-only"></dd>
 <dt class="a-only">多孔扣減</dt><dd id="red" class="a-only"></dd>
 <dt class="a-only">開孔率</dt><dd id="opn" class="a-only"></dd>
-<dt>Ott 公式<span class="a-only">（單孔）</span></dt><dd id="ott"></dd>
+<dt>λ/2 公式<span class="a-only">（單孔）</span></dt><dd id="ott"></dd>
 <dt class="r-only">長寬比貢獻</dt><dd id="arg" class="r-only"></dd>
 <dt>板厚貢獻</dt><dd id="thk"></dd>
 <dt>λ/2 = 孔尺寸的頻率</dt><dd id="res"></dd>
@@ -157,7 +157,7 @@ body[data-shape=circ] .r-only,body[data-shape=rect] .c-only,body[data-arr="0"] .
 <p class="note">以目前的單孔尺寸、中心距與疊加方式，改變孔數（k × k）。長條越長代表擋得越多（以 60 dB 為滿格）。</p>
 <div class="bars" id="nbars"></div>
 <h2 style="margin-top:32px">同樣的開孔總面積：一個大孔，還是很多小孔</h2>
-<p class="note">把目前所有孔的面積加總，換成一個等比例放大的單孔來比較。經驗公式（Ott／White）認為差不多；Bethe 小孔理論則認為切成小孔可多擋 10 log n dB（推論）。</p>
+<p class="note">把目前所有孔的面積加總，換成一個等比例放大的單孔來比較。經驗公式（λ/2 公式／White）認為差不多；Bethe 小孔理論則認為切成小孔可多擋 10 log n dB（推論）。</p>
 <div class="bars" id="ebars"></div>
 </div>
 </section>
@@ -198,9 +198,9 @@ body[data-shape=circ] .r-only,body[data-shape=rect] .c-only,body[data-arr="0"] .
 <p class="note" style="margin-top:8px">L、h、t 用 mm，頻率用 MHz。適用於 L &lt; λ/2；假設表面電流橫越長邊（最糟方向）。</p>
 </div>
 <div>
-<p><b>Ott 公式</b>（對照）</p>
+<p><b>λ/2 公式</b>（對照）</p>
 <div class="f">SE ≈ 20 log(λ / 2L)</div>
-<p class="note" style="margin-top:8px">L 為孔的最大尺寸（矩形取長邊、圓孔取直徑），不考慮形狀細節與板厚，是常用的保守估計。</p>
+<p class="note" style="margin-top:8px">L 為孔的最大尺寸（矩形取長邊、圓孔取直徑），不考慮形狀細節與板厚，是常用的保守估計。出處：Tong 書式 (1.26)，引自 Instrument Specialties (1998)；業界也常稱為 Ott 公式。</p>
 </div>
 <div class="r-only">
 <p><b>橢圓孔極化率</b>（長寬比與方向）</p>
@@ -216,7 +216,7 @@ body[data-shape=circ] .r-only,body[data-shape=rect] .c-only,body[data-arr="0"] .
 </section>
 
 <footer class="band">
-<div class="wrap">來源：White 公式與 Ott 公式引自 X. C. Tong, Advanced Materials and Design for EMI Shielding, CRC Press, 2009, pp. 20–24；小孔極化率見 H. A. Bethe, Phys. Rev. 66, 163 (1944) 與 S. S. Kurennoy, <a href="https://arxiv.org/abs/physics/0001065">arXiv physics/0001065</a>；開孔機殼模型見 M. P. Robinson et al., IEEE Trans. EMC 40(3), 1998。</div>
+<div class="wrap">來源：White 矩形槽與圓孔公式（式 1.24、1.27，White 1988）、λ/2 公式（式 1.26，Instrument Specialties 1998）與多孔疊加 −10 log n（式 1.29），皆轉引自 X. C. Tong, Advanced Materials and Design for EMI Shielding, CRC Press, 2009, pp. 21–23；小孔極化率見 H. A. Bethe, Phys. Rev. 66, 163 (1944) 與 S. S. Kurennoy, <a href="https://arxiv.org/abs/physics/0001065">arXiv physics/0001065</a>；開孔機殼模型見 M. P. Robinson et al., IEEE Trans. EMC 40(3), 1998。</div>
 </footer>
 
 <script>
@@ -361,12 +361,12 @@ function chart(){
   const rE=calc({...S,f:F1});
   let yw=Y(rE.se)+4,yo=Y(rE.res?0:Math.max(0,rE.ott))+4;
   if(Math.abs(yw-yo)<15){if(yo>=yw)yw=yo-15;else yo=yw-15}
-  g+=`<text x="${W-m.r+6}" y="${yw}" font-size="12" fill="var(--ink)">White</text><text x="${W-m.r+6}" y="${yo}" font-size="12" fill="var(--mute)">Ott</text>`;
+  g+=`<text x="${W-m.r+6}" y="${yw}" font-size="12" fill="var(--ink)">White</text><text x="${W-m.r+6}" y="${yo}" font-size="12" fill="var(--mute)">λ/2 式</text>`;
   g+=`<circle cx="${X(S.f)}" cy="${Y(r0.se)}" r="7" fill="var(--hot)" stroke="var(--bg)" stroke-width="2"/><line id="xh" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" opacity="0"/>`;
   svg.innerHTML=g;
   svg.onpointermove=e=>{const b=svg.getBoundingClientRect(),px=e.clientX-b.left;if(px<m.l||px>W-m.r){tip.style.display='none';return}
     const f=F0+(px-m.l)/iw*(F1-F0),r=calc({...S,f}),xh=svg.querySelector('#xh');xh.setAttribute('x1',px);xh.setAttribute('x2',px);xh.setAttribute('opacity','.4');
-    tip.textContent=`${f.toFixed(2)} GHz　White ${r.res?'≈0（共振）':fmt(r.se)+' dB'}　Ott ${r.res?'≈0':fmt(Math.max(0,r.ott))+' dB'}`;
+    tip.textContent=`${f.toFixed(2)} GHz　White ${r.res?'≈0（共振）':fmt(r.se)+' dB'}　λ/2 式 ${r.res?'≈0':fmt(Math.max(0,r.ott))+' dB'}`;
     tip.style.display='block';tip.style.left=Math.min(px+12,W-tip.offsetWidth-4)+'px';tip.style.top='8px'};
   svg.onpointerleave=()=>{tip.style.display='none'};
 }
