@@ -69,6 +69,23 @@ header.band{padding-bottom:0}
 .tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);border-color:var(--bg)}
 body[data-shape=circ] .r-only,body[data-shape=rect] .c-only,body[data-arr="0"] .a-only,body[data-arr="1"] .s-only{display:none!important}
 #nx,#ny{width:5em}
+.live{margin-top:14px;border:2px solid var(--ink);border-radius:6px;padding:12px 14px}
+.lt{font-weight:800;margin-bottom:8px}
+.eq{display:flex;align-items:flex-start;gap:6px;overflow-x:auto;padding-bottom:6px;font-family:"Cambria Math","Times New Roman",serif;font-size:18px}
+.eq>*{flex:none}
+.eq .op{white-space:nowrap;line-height:1.4}
+.eq .tm{display:flex;flex-direction:column;align-items:center;white-space:nowrap;line-height:1.4}
+.eq .tm i{font-style:normal}
+.eq .br{align-self:stretch;height:8px;border:1.5px solid var(--ink);border-top:0;border-radius:0 0 8px 8px;margin:1px 2px 2px}
+.eq .lb{font-family:"Schibsted Grotesk","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-size:13px;color:var(--mute)}
+.eq .val{font-family:"Schibsted Grotesk","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+.eq .res i{font-weight:800}
+.bd{display:grid;gap:4px;font-size:14px;margin:8px 0}
+.bd div{padding:5px 8px;border-radius:4px;background:var(--panel)}
+.bd .x{background:#0b0b0b;color:#fff}
+.bd .w{background:var(--pk)}
+label.lock{font-weight:400;justify-content:flex-start;align-items:center;gap:8px;cursor:pointer}
+label.lock input{width:18px;height:18px;accent-color:var(--em)}
 </style>
 </head>
 <body>
@@ -87,6 +104,13 @@ body[data-shape=circ] .r-only,body[data-shape=rect] .c-only,body[data-arr="0"] .
 <div>
 <div class="stage"><svg id="pic" viewBox="0 0 640 400" role="img" aria-label="金屬板上的矩形開孔與表面電流示意"></svg></div>
 <p class="note" style="margin-top:8px" id="picNote"></p>
+<div class="live" aria-live="polite">
+<div class="lt">White 公式即時計算</div>
+<div class="eq" id="eq"></div>
+<p class="note" id="eqv" style="margin:0"></p>
+<div class="bd" id="bd"></div>
+<label class="lock"><input type="checkbox" id="lock">鎖在公式邊界內（調整會超出邊界 1、2 時，不套用該次調整）</label>
+</div>
 </div>
 <div class="side">
 <div class="big">
@@ -403,8 +427,40 @@ function abars(){
     +B(`${n} 個小孔`,'Bethe 推估：大孔 + 10 log n',beth,false,big.res?'大孔已共振，無法比較':`SE ${fmt(beth)} dB（推論）`);
 }
 
+let lastOK=null;
+const badP=o=>{const q=calc1(o);return q.res||q.neg};
+function live(r,lockMsg){
+  const c=S.shape==='circ',y=c?'d':'w',L=S.L,fM=S.f*1000;
+  const sg=v=>(v<0?'−':'+')+Math.abs(v).toFixed(1);
+  const T=(top,lab,val,sub)=>`<div class="tm"><i>${top}</i><span class="br"></span><span class="lb">${lab}</span><span class="val">${val}</span><span class="lb">${sub}</span></div>`;
+  const O=x=>`<div class="op">${x}</div>`;
+  const t2=-20*Math.log10(L*fM),raw1=r.w+(c?0:r.dirG);
+  let h=O('<i>SE ≈</i>')+T(c?'102':'100','底分',c?'102':'100','')+O('−')
+    +T(`20 log(${y} f<sub>MHz</sub>)`,c?'孔徑×頻率：扣分':'孔長×頻率：扣分',sg(t2),`${y}·f = ${Number((L*fM).toPrecision(6)).toLocaleString('en-US')}`);
+  if(!c)h+=O('+')+T('20 log[1 + ln(w/h)]','孔細長：加分',sg(r.arG),`w/h = ${(L/S.h).toFixed(2)}`);
+  h+=O('+')+T(`30 t/${y}`,'板厚：加分',sg(r.tG),`t/${y} = ${(S.t/L).toFixed(3)}`);
+  if(!c&&S.dir==='a')h+=O('+')+T('方向修正','電流順著長邊：加分',sg(r.dirG),'橢圓極化率比');
+  let raw=raw1;
+  if(S.arr){h+=O('−')+T('多孔扣減','多孔疊加：扣分',sg(-r.red),`n = ${r.n}`);raw-=r.red}
+  h+=O('=')+`<div class="tm res"><i>${raw<0?'−':''}${Math.abs(raw).toFixed(1)} dB</i><span class="lb">公式原始值</span><span class="lb">${r.res||raw<0?'網頁顯示 0 dB':''}</span></div>`;
+  $('eq').innerHTML=h;
+  $('eqv').innerHTML=(c?'d = 直徑':'w = 長邊 L、h = 短邊')+`，單位 mm；f<sub>MHz</sub> = ${Number(fM.toPrecision(6))} MHz。數值是各項對 SE 的貢獻（dB），可直接和 Excel 對照。`;
+  const fc=c?1.841*C0/(Math.PI*L):C0/(2*L),q=S.f/fc,ex=(c?32.0:27.3)*S.t/L*Math.sqrt(Math.max(0,1-q*q));
+  const B=(k,t)=>`<div class="${k}">${k==='x'?'超出':k==='w'?'注意':'符合'}｜${t}</div>`;
+  let b=lockMsg?`<div class="x">${lockMsg}</div>`:'';
+  b+=B(r.res?'x':'',`邊界 1：${y} &lt; λ/2（書式 ${c?'1.27':'1.24'} 的適用範圍）。目前 ${L.toFixed(2)} mm ${r.res?'≥':'&lt;'} ${(r.lam/2).toFixed(2)} mm`);
+  b+=B(!r.res&&raw1<0?'x':'',`邊界 2：單孔公式值 ≥ 0 dB。目前 ${raw1.toFixed(1)} dB`);
+  b+=B(q>0.5?'w':'',`邊界 3：厚度項假設 f ≪ f<sub>c</sub>（只提醒，不鎖定）。f<sub>c</sub> = ${fc.toFixed(1)} GHz，f/f<sub>c</sub> = ${q.toFixed(2)}`+(q>0.5&&q<1&&S.t>0?`；截止波導精確衰減約 +${ex.toFixed(1)} dB，公式用 +${r.tG.toFixed(1)} dB`:''));
+  $('bd').innerHTML=b;
+}
 const hashOf=()=>(S.shape==='circ'?'circle':'rect')+(S.arr?'-array':'');
 function update(){
+  let lockMsg='';
+  if(S.lock&&badP(S)&&lastOK&&!badP({...S,...lastOK})){
+    Object.assign(S,lastOK);lockMsg='已鎖定：這次調整會超出公式邊界，已退回最後一組在邊界內的參數。';
+    $('fn').value=+S.f.toFixed(3);$('f').value=S.f;$('Ln').value=+S.L.toFixed(3);$('L').value=S.L;$('kn').value=+S.k.toFixed(4);$('h').value=hToV();$('t').value=S.t;
+  }
+  if(!badP(S))lastOK={L:S.L,h:S.h,t:S.t,f:S.f,k:S.k,dir:S.dir};
   const r=calc(),nm=S.shape==='circ'?'直徑':'長邊';
   document.body.dataset.shape=S.shape;document.body.dataset.arr=S.arr?'1':'0';
   document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.s===hashOf()||(b.dataset.s==='circ'&&hashOf()==='circle')));
@@ -446,6 +502,8 @@ function update(){
     else if(r.neg){st.className='status bad';st.textContent='孔太多，疊加後公式算出負值，已顯示為 0 dB；實際上 SE 會停在 0 dB 附近。'}
     else if(r.web<0.5){st.className='status bad';st.textContent=`孔與孔之間的金屬只剩 ${r.web.toFixed(2)} mm，電流擁擠，實際洩漏可能比計算值大。`}
   }
+  if(lockMsg){st.className='status bad';st.textContent=lockMsg}
+  live(r,lockMsg);
   pic(r);chart();if(S.arr)abars();else if(S.shape==='circ')cbars();else bars();
 }
 
@@ -476,6 +534,7 @@ const fromHash=()=>{const h=location.hash.slice(1);setTab(['circle','rect-array'
 $('tabs').addEventListener('click',e=>{let s=e.target.dataset.s;if(!s)return;if(s==='circ')s='circle';setTab(s);try{history.replaceState(null,'','#'+s)}catch(_){location.hash=s}update()});
 const num=(id,min,int)=>$(id).addEventListener('input',e=>{let v=+e.target.value;if(!(v>=min))return;if(int)v=Math.min(40,Math.round(v));S[id]=v;update()});
 num('nx',1,true);num('ny',1,true);num('px',0.1);num('py',0.1);
+$('lock').addEventListener('change',e=>{S.lock=e.target.checked;update()});
 $('cm').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;S.cm=c;update()});
 addEventListener('hashchange',()=>{fromHash();update()});
 fromHash();
